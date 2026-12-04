@@ -1,7 +1,9 @@
 #!/bin/zsh
 
+. "./lib.sh"
+
 file=day1_input.txt
-printf 'Found %s lines.\n' $(wc -l $file | awk '{print $1}')
+printf 'Input has %s lines.\n' $(line_count < "$file")
 
 top5=$(sort $file | uniq -c | sort -r | head -n 5)
 printf 'Top 5 items:\n%s\n' "$top5"

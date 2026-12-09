@@ -22,7 +22,6 @@ impl Point {
 }
 
 fn has_square(grid: &[Vec<bool>], left: Point, right: Point) -> bool {
-    assert_eq!(left.row, right.row);
     assert!(left.col < right.col);
     assert!(left.row <= right.row);
     let rside = right.row - left.row;
@@ -32,14 +31,10 @@ fn has_square(grid: &[Vec<bool>], left: Point, right: Point) -> bool {
         col: left.col - rside,
     };
     let br = Point {
-        row: right.row + rside,
-        col: right.col - cside,
+        row: right.row + cside,
+        col: right.col - rside,
     };
-    if bl.check_grid(grid) && br.check_grid(grid) {
-        println!("Square: {left:?} {right:?}");
-        println!("        {bl:?} {br:?}");
-    }
-    bl.check_grid(grid) && br.check_grid(grid)
+    left.check_grid(grid) && right.check_grid(grid) && bl.check_grid(grid) && br.check_grid(grid)
 }
 
 fn main() {
@@ -53,24 +48,23 @@ fn main() {
         .map(|line| line.chars().map(|ch| ch == '#').collect())
         .collect();
     let mut total = 0;
-    for (rowidx, row) in grid.iter().enumerate() {
-        for i in 0..row.len() {
-            for j in (i + 1)..row.len() {
-                if row[i]
-                    && row[j]
-                    && has_square(
+    for row1 in 0..grid.len() {
+        for row2 in row1..grid.len() {
+            for col1 in 0..grid[0].len() {
+                for col2 in (col1 + 1)..grid[0].len() {
+                    if has_square(
                         &grid,
                         Point {
-                            row: rowidx as i32,
-                            col: i as i32,
+                            row: row1 as i32,
+                            col: col1 as i32,
                         },
                         Point {
-                            row: rowidx as i32,
-                            col: j as i32,
+                            row: row2 as i32,
+                            col: col2 as i32,
                         },
-                    )
-                {
-                    total += 1;
+                    ) {
+                        total += 1;
+                    }
                 }
             }
         }

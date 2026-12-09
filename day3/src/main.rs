@@ -1,23 +1,45 @@
 use std::io::Read;
 
-fn has_square_2(grid: &[Vec<bool>], left: (usize, usize), right: (usize, usize)) -> bool {
-    assert_eq!(left.0, right.0);
-    let row = left.0;
-    let side = right.1 - left.1;
-    if row + side >= grid.len() {
-        false
-    } else {
-        grid[row + side][left.1] && grid[row + side][right.1]
+#[derive(Debug, Clone, Copy)]
+struct Point {
+    row: i32,
+    col: i32,
+}
+
+impl Point {
+    fn check_grid(&self, grid: &[Vec<bool>]) -> bool {
+        if self.row < 0
+            || self.col < 0
+            || self.row >= grid.len() as i32
+            || self.col >= grid[0].len() as i32
+        {
+            return false;
+        }
+        let x = usize::try_from(self.row).expect("row should be nonneg");
+        let y = usize::try_from(self.col).expect("col should be nonneg");
+        grid[x][y]
     }
 }
 
-fn has_square(grid: &[Vec<bool>], row: usize, left: usize, right: usize) -> bool {
-    let side = right - left;
-    if row + side >= grid.len() {
-        false
-    } else {
-        grid[row + side][left] && grid[row + side][right]
+fn has_square(grid: &[Vec<bool>], left: Point, right: Point) -> bool {
+    assert_eq!(left.row, right.row);
+    assert!(left.col < right.col);
+    assert!(left.row <= right.row);
+    let rside = right.row - left.row;
+    let cside = right.col - left.col;
+    let bl = Point {
+        row: left.row + cside,
+        col: left.col - rside,
+    };
+    let br = Point {
+        row: right.row + rside,
+        col: right.col - cside,
+    };
+    if bl.check_grid(grid) && br.check_grid(grid) {
+        println!("Square: {left:?} {right:?}");
+        println!("        {bl:?} {br:?}");
     }
+    bl.check_grid(grid) && br.check_grid(grid)
 }
 
 fn main() {
@@ -34,12 +56,22 @@ fn main() {
     for (rowidx, row) in grid.iter().enumerate() {
         for i in 0..row.len() {
             for j in (i + 1)..row.len() {
-                if row[i] && row[j] && has_square_2(&grid, (rowidx, i), (rowidx, j)) {
+                if row[i]
+                    && row[j]
+                    && has_square(
+                        &grid,
+                        Point {
+                            row: rowidx as i32,
+                            col: i as i32,
+                        },
+                        Point {
+                            row: rowidx as i32,
+                            col: j as i32,
+                        },
+                    )
+                {
                     total += 1;
                 }
-                // if row[i] && row[j] && has_square(&grid, rowidx, i, j) {
-                //     total += 1;
-                // }
             }
         }
     }

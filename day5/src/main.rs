@@ -1,41 +1,89 @@
 use std::io::Read;
+use std::str::FromStr;
 
-#[derive(Debug, Clone, Copy)]
-struct Point {
-    row: i32,
-    col: i32,
+#[derive(Debug, Clone)]
+enum Op {
+    Append(i32),
+    Multiply(i32),
+    Divide(i32),
+    Replace(i32, i32),
+    Octal,
+    Backspace,
 }
 
-impl Point {
-    fn check_grid(&self, grid: &[Vec<bool>]) -> bool {
-        if self.row < 0
-            || self.col < 0
-            || self.row >= grid.len() as i32
-            || self.col >= grid[0].len() as i32
-        {
-            return false;
+impl Op {
+    fn apply(&self, inp: i32) -> i32 {
+        match *self {
+            Op::Multiply(x) => x * inp,
+            Op::Divide(x) => inp / x,
+            Op::Append(x) => inp * 10 + x,
+            Op::Backspace => inp / 10,
+            Op::Octal => {
+                let mut res = 0;
+                let mut inpc = inp;
+                let mut pow10 = 1;
+                while inpc > 0 {
+                    let dig = inpc % 8;
+                    res += dig * pow10;
+                    pow10 *= 10;
+                    inpc /= 8;
+                }
+                res
+            }
+            Op::Replace(x, y) => {
+                if x == 0 && inp == 0 {
+                    return y;
+                }
+                let mut inpc = inp;
+                let mut res = 0;
+                let mut pow10 = 1;
+                while inpc > 0 {
+                    let mut dig = inpc % 10;
+                    if dig == x {
+                        dig = y;
+                    }
+                    res += dig * pow10;
+                    pow10 *= 10;
+                    inpc /= 10;
+                }
+                res
+            }
         }
-        let x = usize::try_from(self.row).expect("row should be nonneg");
-        let y = usize::try_from(self.col).expect("col should be nonneg");
-        grid[x][y]
     }
 }
 
-fn has_square(grid: &[Vec<bool>], left: Point, right: Point) -> bool {
-    assert!(left.col < right.col);
-    assert!(left.row <= right.row);
-    let rside = right.row - left.row;
-    let cside = right.col - left.col;
-    let bl = Point {
-        row: left.row + cside,
-        col: left.col - rside,
-    };
-    let br = Point {
-        row: right.row + cside,
-        col: right.col - rside,
-    };
-    left.check_grid(grid) && right.check_grid(grid) && bl.check_grid(grid) && br.check_grid(grid)
+impl FromStr for Op {
+    type Err = Box<dyn std::error::Error>;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.as_bytes() {
+            b"[oct]" => Ok(Self::Octal),
+            b"[bksp]" => Ok(Self::Backspace),
+            [b'[', b'*', rest @ .., b']'] => {
+                let x: i32 = str::from_utf8(rest)?.parse()?;
+                Ok(Self::Multiply(x))
+            }
+            [b'[', b'/', rest @ .., b']'] => {
+                let x: i32 = str::from_utf8(rest)?.parse()?;
+                Ok(Self::Divide(x))
+            }
+            [b'[', rest @ .., b']'] => match str::from_utf8(rest)?.split_once("->") {
+                None => {
+                    let x: i32 = str::from_utf8(rest)?.parse()?;
+                    Ok(Self::Append(x))
+                }
+                Some((sx, sy)) => {
+                    let x: i32 = sx.parse()?;
+                    let y: i32 = sy.parse()?;
+                    Ok(Self::Replace(x, y))
+                }
+            },
+
+            _ => Err("Parse Error".into()),
+        }
+    }
 }
+
+use std::collections::HashSet;
 
 fn main() {
     let mut input = String::new();
@@ -43,31 +91,23 @@ fn main() {
         .read_to_string(&mut input)
         .expect("Failed to read input");
 
-    let grid: Vec<Vec<bool>> = input
-        .lines()
-        .map(|line| line.chars().map(|ch| ch == '#').collect())
-        .collect();
-    let mut total = 0;
-    for row1 in 0..grid.len() {
-        for row2 in row1..grid.len() {
-            for col1 in 0..grid[0].len() {
-                for col2 in (col1 + 1)..grid[0].len() {
-                    if has_square(
-                        &grid,
-                        Point {
-                            row: row1 as i32,
-                            col: col1 as i32,
-                        },
-                        Point {
-                            row: row2 as i32,
-                            col: col2 as i32,
-                        },
-                    ) {
-                        total += 1;
-                    }
-                }
+    let instr: Vec<Op> = input
+        .split_ascii_whitespace()
+        .map(Op::from_str)
+        .collect::<Result<_, _>>()
+        .expect("Parse Failed");
+
+    let mut curr_set: HashSet<i32> = HashSet::from([0]);
+    for _ in 0..3 {
+        let mut new_set: HashSet<i32> = HashSet::new();
+        for x in curr_set {
+            for op in &instr {
+                new_set.insert(op.apply(x));
             }
         }
+        // println!("{new_set:?}");
+        curr_set = new_set;
     }
-    println!("Total squares: {total}");
+    let total: i32 = curr_set.iter().sum();
+    println!("{total}")
 }

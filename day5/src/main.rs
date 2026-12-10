@@ -98,14 +98,21 @@ fn main() {
         .expect("Parse Failed");
 
     let mut curr_set: HashSet<i32> = HashSet::from([0]);
-    for _ in 0..3 {
+    let mut changed = true;
+    while changed {
         let mut new_set: HashSet<i32> = HashSet::new();
-        for x in curr_set {
+        for x in &curr_set {
             for op in &instr {
-                new_set.insert(op.apply(x));
+                let res = op.apply(*x);
+                if res < 10000 {
+                    new_set.insert(res);
+                }
             }
         }
         // println!("{new_set:?}");
+        if curr_set.len() == new_set.len() {
+            changed = false;
+        }
         curr_set = new_set;
     }
     let total: i32 = curr_set.iter().sum();
